@@ -9,4 +9,5 @@ jobs:
     permissions:
       contents: read
     with:
+      # Defer indentation to biome format.
       ocds-noindent: true
