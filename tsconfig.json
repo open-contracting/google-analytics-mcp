@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "lib": ["esnext"],
+    "lib": ["es2025"],
     "types": ["@cloudflare/workers-types", "node"],
     "skipLibCheck": true,
     "noEmit": true,
