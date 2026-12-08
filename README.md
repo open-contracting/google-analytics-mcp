@@ -90,7 +90,7 @@ In the inspector, set the transport to _Streamable HTTP_ and the URL to `https:/
 Run the tests, type checker and linters:
 
 ```bash
-pnpm exec vitest run
+node --import ./test/hooks.ts --test "test/*.test.ts"
 pnpm exec tsc
 pre-commit run --all-files
 pnpm exec knip

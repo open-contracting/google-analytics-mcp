@@ -1,5 +1,5 @@
-import * as d from "./descriptions";
-import { ADMIN, type Client, DATA, propertyName, ToolError } from "./ga";
+import * as d from "./descriptions.ts";
+import { ADMIN, type Client, DATA, propertyName, ToolError } from "./ga.ts";
 
 /** The date that the tools were last compared with Google's server. */
 export const LAST_COMPARED = "2026-10-27";

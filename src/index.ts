@@ -2,9 +2,9 @@ import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import { accessToken, authHandler, type Env, type Props, tokenExchangeCallback } from "./auth";
-import { createClient, propertyName, ToolError } from "./ga";
-import { LAST_COMPARED, tools } from "./tools";
+import { accessToken, authHandler, type Env, type Props, tokenExchangeCallback } from "./auth.ts";
+import { createClient, propertyName, ToolError } from "./ga.ts";
+import { LAST_COMPARED, tools } from "./tools.ts";
 
 const toolsByName = new Map(tools.map((tool) => [tool.name, tool]));
 

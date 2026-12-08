@@ -1,7 +1,8 @@
+import assert from "node:assert/strict";
+import { it } from "node:test";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import { expect, it } from "vitest";
-import { createServer } from "../src/index";
-import { env } from "./helpers";
+import { createServer } from "../src/index.ts";
+import { env } from "./helpers.ts";
 
 async function post(body: unknown) {
   const server = createServer(env, {
@@ -27,9 +28,9 @@ it("serves each request with a new server", async () => {
     method: "initialize",
     params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1.0.0" } },
   });
-  expect(init.status).toBe(200);
+  assert.equal(init.status, 200);
 
   const list = await post({ method: "tools/list" });
-  expect(list.status).toBe(200);
-  expect(list.json.result.tools).toHaveLength(9);
+  assert.equal(list.status, 200);
+  assert.equal(list.json.result.tools?.length, 9);
 });

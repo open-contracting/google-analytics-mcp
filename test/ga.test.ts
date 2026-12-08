@@ -1,16 +1,17 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { assertAllowed, camelize, createClient, describeError, propertyName, ToolError } from "../src/ga";
-import { mockFetch } from "./helpers";
+import assert from "node:assert/strict";
+import { afterEach, describe, it, mock } from "node:test";
+import { assertAllowed, camelize, createClient, describeError, propertyName, ToolError } from "../src/ga.ts";
+import { mockFetch } from "./helpers.ts";
 
 const ADMIN = "https://analyticsadmin.googleapis.com";
 const DATA = "https://analyticsdata.googleapis.com";
 
 afterEach(() => {
-  vi.unstubAllGlobals();
+  mock.restoreAll();
 });
 
 describe("assertAllowed", () => {
-  it.each([
+  for (const [method, url] of [
     ["GET", `${ADMIN}/v1beta/accountSummaries`],
     ["GET", `${ADMIN}/v1beta/accountSummaries?pageSize=200&pageToken=abc`],
     ["GET", `${ADMIN}/v1beta/properties/123`],
@@ -21,11 +22,13 @@ describe("assertAllowed", () => {
     ["POST", `${DATA}/v1beta/properties/123:runRealtimeReport`],
     ["POST", `${DATA}/v1alpha/properties/123:runFunnelReport`],
     ["POST", `${DATA}/v1alpha/properties/123:runReport`],
-  ])("allows %s %s", (method, url) => {
-    expect(() => assertAllowed(method, url)).not.toThrow();
-  });
+  ] as const) {
+    it(`allows ${method} ${url}`, () => {
+      assertAllowed(method, url);
+    });
+  }
 
-  it.each([
+  for (const [method, url] of [
     ["PATCH", `${ADMIN}/v1beta/properties/123`],
     ["PUT", `${ADMIN}/v1beta/properties/123`],
     ["DELETE", `${ADMIN}/v1beta/properties/123`],
@@ -41,70 +44,78 @@ describe("assertAllowed", () => {
     ["POST", `${DATA}/v1beta/properties/123:batchRunReports`],
     ["POST", `${DATA}/v1beta/properties/123:runReport/extra`],
     ["GET", `${DATA}/v1beta/properties/123:runReport`],
-  ])("rejects %s %s", (method, url) => {
-    expect(() => assertAllowed(method, url)).toThrow(ToolError);
-  });
+  ] as const) {
+    it(`rejects ${method} ${url}`, () => {
+      assert.throws(() => assertAllowed(method, url), ToolError);
+    });
+  }
 
   it("rejects before any network call", async () => {
     const calls = mockFetch();
     const client = createClient(async () => "token");
-    await expect(client.get(`${ADMIN}/v1beta/properties/123/customDimensions`)).rejects.toThrow(/allowlist/);
-    expect(calls).toHaveLength(0);
+    await assert.rejects(client.get(`${ADMIN}/v1beta/properties/123/customDimensions`), /allowlist/);
+    assert.equal(calls.length, 0);
   });
 });
 
 describe("propertyName", () => {
-  it.each([
+  for (const [value, expected] of [
     [123, "properties/123"],
     ["123", "properties/123"],
     [" properties/123 ", "properties/123"],
-  ])("accepts %j", (value, expected) => {
-    expect(propertyName(value)).toBe(expected);
-  });
+  ] as const) {
+    it(`accepts ${JSON.stringify(value)}`, () => {
+      assert.equal(propertyName(value), expected);
+    });
+  }
 
-  it.each(["", "abc", "properties/", "123/../456", "accounts/123", undefined])("rejects %j", (value) => {
-    expect(() => propertyName(value)).toThrow(ToolError);
-  });
+  for (const value of ["", "abc", "properties/", "123/../456", "accounts/123", undefined]) {
+    it(`rejects ${JSON.stringify(value)}`, () => {
+      assert.throws(() => propertyName(value), ToolError);
+    });
+  }
 
   it("explains measurement IDs", () => {
-    expect(() => propertyName("G-ABC123")).toThrow(/measurement ID/);
+    assert.throws(() => propertyName("G-ABC123"), /measurement ID/);
   });
 });
 
 describe("camelize", () => {
   it("converts keys but not values", () => {
-    expect(
+    assert.deepEqual(
       camelize({ field_name: "customEvent:form_id", in_list_filter: { values: ["a_b"] }, and_group: [] }),
-    ).toEqual({ fieldName: "customEvent:form_id", inListFilter: { values: ["a_b"] }, andGroup: [] });
+      { fieldName: "customEvent:form_id", inListFilter: { values: ["a_b"] }, andGroup: [] },
+    );
   });
 });
 
 describe("describeError", () => {
   it("explains quota errors", () => {
     const message = describeError(429, { error: { status: "RESOURCE_EXHAUSTED", message: "Exhausted." } });
-    expect(message).toMatch(/quota exceeded/);
-    expect(message).toMatch(/Try again later/);
-    expect(message).toMatch(/date range/);
+    assert.match(message, /quota exceeded/);
+    assert.match(message, /Try again later/);
+    assert.match(message, /date range/);
   });
 
   it("explains quota errors with another HTTP status", () => {
-    expect(describeError(403, { error: { status: "RESOURCE_EXHAUSTED" } })).toMatch(/quota exceeded/);
+    assert.match(describeError(403, { error: { status: "RESOURCE_EXHAUSTED" } }), /quota exceeded/);
   });
 
   it("explains missing access", () => {
     const message = describeError(403, { error: { status: "PERMISSION_DENIED", message: "Denied." } }, "properties/9");
-    expect(message).toMatch(/does not have access to property 9/);
-    expect(message).toMatch(/get_account_summaries/);
+    assert.match(message, /does not have access to property 9/);
+    assert.match(message, /get_account_summaries/);
   });
 
   it("explains disabled APIs", () => {
     const body = { error: { status: "PERMISSION_DENIED", details: [{ reason: "SERVICE_DISABLED" }] } };
-    expect(describeError(403, body)).toMatch(/not enabled/);
+    assert.match(describeError(403, body), /not enabled/);
   });
 
   it("passes other errors through", () => {
     const body = { error: { status: "INVALID_ARGUMENT", message: "Field foo is not a valid dimension." } };
-    expect(describeError(400, body)).toBe(
+    assert.equal(
+      describeError(400, body),
       "Google Analytics API error (INVALID_ARGUMENT): Field foo is not a valid dimension.",
     );
   });
@@ -115,8 +126,8 @@ describe("createClient", () => {
     const calls = mockFetch({ json: { rows: [] } });
     const client = createClient(async () => "token");
     await client.post(`${DATA}/v1beta/properties/1:runReport`, { date_ranges: [{ start_date: "today" }] });
-    expect(calls[0]?.headers.authorization).toBe("Bearer token");
-    expect(calls[0]?.body).toEqual({ dateRanges: [{ startDate: "today" }] });
+    assert.equal(calls[0]?.headers.authorization, "Bearer token");
+    assert.deepEqual(calls[0]?.body, { dateRanges: [{ startDate: "today" }] });
   });
 
   it("follows page tokens", async () => {
@@ -125,27 +136,32 @@ describe("createClient", () => {
       { json: { accountSummaries: [{ name: "b" }] } },
     );
     const client = createClient(async () => "token");
-    expect(await client.list(`${ADMIN}/v1beta/accountSummaries`, "accountSummaries")).toEqual([
+    assert.deepEqual(await client.list(`${ADMIN}/v1beta/accountSummaries`, "accountSummaries"), [
       { name: "a" },
       { name: "b" },
     ]);
-    expect(calls.map((call) => call.url)).toEqual([
-      `${ADMIN}/v1beta/accountSummaries?pageSize=200`,
-      `${ADMIN}/v1beta/accountSummaries?pageSize=200&pageToken=next`,
-    ]);
+    assert.deepEqual(
+      calls.map((call) => call.url),
+      [
+        `${ADMIN}/v1beta/accountSummaries?pageSize=200`,
+        `${ADMIN}/v1beta/accountSummaries?pageSize=200&pageToken=next`,
+      ],
+    );
   });
 
   it("refreshes the token once on a 401", async () => {
     const calls = mockFetch({ status: 401, json: {} }, { json: { name: "properties/1" } });
-    const getToken = vi.fn(async (force?: boolean) => (force ? "new" : "old"));
-    const client = createClient(getToken);
-    expect(await client.get(`${ADMIN}/v1beta/properties/1`)).toEqual({ name: "properties/1" });
-    expect(calls.map((call) => call.headers.authorization)).toEqual(["Bearer old", "Bearer new"]);
+    const client = createClient(async (force?: boolean) => (force ? "new" : "old"));
+    assert.deepEqual(await client.get(`${ADMIN}/v1beta/properties/1`), { name: "properties/1" });
+    assert.deepEqual(
+      calls.map((call) => call.headers.authorization),
+      ["Bearer old", "Bearer new"],
+    );
   });
 
   it("raises a tool error for a failed response", async () => {
     mockFetch({ status: 429, json: { error: { status: "RESOURCE_EXHAUSTED", message: "Exhausted." } } });
     const client = createClient(async () => "token");
-    await expect(client.post(`${DATA}/v1beta/properties/1:runReport`, {})).rejects.toThrow(/quota exceeded/);
+    await assert.rejects(client.post(`${DATA}/v1beta/properties/1:runReport`, {}), /quota exceeded/);
   });
 });

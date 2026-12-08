@@ -19,4 +19,4 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm exec tsc
-      - run: pnpm exec vitest run
+      - run: node --import ./test/hooks.ts --test "test/*.test.ts"
