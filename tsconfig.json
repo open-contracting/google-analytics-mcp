@@ -4,6 +4,7 @@
     "types": ["@cloudflare/workers-types", "node"],
     "skipLibCheck": true,
     "noEmit": true,
+    // Allow and check the TypeScript that `node --test` runs, by stripping types.
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true
